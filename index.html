@@ -652,6 +652,31 @@ body{position:relative}
 .amDday{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#C9597F;background:#FFEFF4;border-radius:99px;padding:3px 8px}
 .amDday.today{background:#FFD9E4;color:#B23F66}
 
+/* ---------- 홈 ⭐️ 중요 일정 (이현이 기록이 바로 올라옴) ---------- */
+.homeStar{background:linear-gradient(180deg,#FFFCF2 0%,#FFFFFF 58%);border:1.5px solid #F7E7C4}
+.hsHead{display:flex;align-items:center;gap:8px}
+.hsHead h2{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.hsMore{margin-left:auto;font-size:10.5px;font-weight:800;color:#A6927E;background:#FFFDF6;border:1px solid #F0E4C8;border-radius:99px;padding:4px 9px;white-space:nowrap}
+.hsSub{font-size:10.5px;font-weight:600;color:#B5A493;margin:3px 0 2px;line-height:1.45;word-break:keep-all}
+.hsGroup{display:flex;align-items:center;gap:5px;margin:9px 0 0;font-size:10px;font-weight:800;color:#A9762B;letter-spacing:-.1px}
+.hsGroup small{font-size:10px;font-weight:700;color:#C4B4A2}
+.hsRow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 0;border-bottom:1px dashed #F2E7CE;background:none;font-family:inherit}
+.hsRow:last-of-type{border-bottom:0}
+.hsRow:active{background:#FFFBF0}
+.hsIcon{width:30px;height:30px;border-radius:11px;background:#FFF7E0;display:grid;place-items:center;font-size:14px;flex:0 0 auto}
+.hsRow.temp .hsIcon{background:#FFEFF1}
+.hsRow.praise .hsIcon{background:#FFF6E0}
+.hsRow.money .hsIcon{background:#EFF7EA}
+.hsMain{flex:1;min-width:0}
+.hsTitle{display:-webkit-box;font-size:12.8px;font-weight:700;color:#5A4433;line-height:1.35;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all;overflow-wrap:anywhere}
+.hsMeta{display:block;font-size:10px;font-weight:600;color:#B5A493;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hsPill{flex:0 0 auto;font-size:10.5px;font-weight:800;color:#C9597F;background:#FFEFF4;border-radius:99px;padding:3px 8px;white-space:nowrap}
+.hsPill.today{background:#FFD9E4;color:#B23F66}
+.hsPill.when{background:#F3EDE3;color:#8A7458}
+.hsEmpty{padding:9px 4px 3px;text-align:center;font-size:11.5px;font-weight:600;color:#9C8875;line-height:1.6;word-break:keep-all}
+.hsEmpty b{font-weight:800;color:#B8577A}
+.hsFoot{display:flex;align-items:center;gap:5px;margin-top:9px;padding-top:8px;border-top:1px dashed #F2E7CE;font-size:10.5px;font-weight:700;color:#9C8875}
+
 .stockHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
 .stockHead h2{font-size:15px;font-weight:800;letter-spacing:-.2px}
 .stockHead .hint{font-size:9.5px;color:#B5A493;text-align:right;line-height:1.35}
@@ -815,6 +840,8 @@ body{position:relative}
       </div>
 
       <div id="homeAnniv"></div>
+
+      <div id="homeStarCard"></div>
 
       <div class="memberGrid" id="memberGrid"></div>
 
@@ -2217,6 +2244,8 @@ body{position:relative}
       : '';
     var anniv = $('#homeAnniv');
     if(anniv) anniv.innerHTML = homeAnnivHTML();
+    var hstar = $('#homeStarCard');
+    if(hstar) hstar.innerHTML = homeStarHTML();
     var stock = $('#stockCard');
     if(stock) stock.innerHTML = stockHTML();
     $('#memberGrid').innerHTML = ['hyun','mom','dad'].map(memberCardHTML).join('');
@@ -2257,6 +2286,122 @@ body{position:relative}
         '<span class="amDday ' + (dd.today ? 'today' : '') + '">' + dd.text + '</span></div>';
     }).join('');
     return '<div class="annivMini"><div class="amHead"><h2>🎂 다가오는 기념일</h2><small>가장 가까운 3개</small></div>' + rows + '</div>';
+  }
+
+  /* ---------------- ⭐️ 중요 일정 (홈) — 별표 일정 + 이현이 기록 ----------------
+     기록 탭(식사·건강·칭찬·용돈)과 🌡️ 아플 때 기록에 남긴 내용을 홈 카드에 그대로 올려요.
+     저장된 기록에서 그때그때 목록을 만들기 때문에 일정을 따로 등록할 필요가 없고,
+     새 저장 칸을 만들지 않아 예전 데이터·불러오기·부부 동기화 구조가 그대로 맞아요.
+     기록을 지우거나 고치면 다음 화면(commit)에서 홈 카드도 바로 따라 바뀝니다. */
+  function recStamp(r){
+    if(r && r.at){ var v = new Date(r.at).getTime(); if(!isNaN(v)) return v; }
+    if(r && r.date){ var d = parseYmd(r.date); if(d && !isNaN(d.getTime())) return d.getTime(); }
+    return 0;
+  }
+  function recordFeed(){
+    var out = [];
+    function add(kind, icon, date, at, title, meta, go){
+      if(!title) return;
+      if(!date && at) date = ymd(new Date(at));
+      out.push({kind:kind, icon:icon, date:date || '', at:at || '', title:String(title), meta:String(meta || ''), go:go || ''});
+    }
+    (state.meals || []).forEach(function(m){
+      if(!m || !m.text) return;
+      add('meal', '🍽️', m.date, m.at, (m.slot || '식사') + ' · ' + m.text, '식사', 'meal');
+    });
+    (state.health || []).forEach(function(h){
+      if(!h) return;
+      add('health', '🩺', h.date, h.at,
+        (h.kind || '건강') + (h.value ? ' · ' + h.value : ''),
+        '건강' + (h.note ? ' · ' + h.note : ''), 'health');
+    });
+    (state.praise || []).forEach(function(p){
+      if(!p || !p.text) return;
+      add('praise', '⭐', p.date, p.at, p.text, '칭찬', 'praise');
+    });
+    (state.money || []).forEach(function(m){
+      if(!m) return;
+      var amt = Number(m.amount || 0);
+      if(!amt) return;
+      add('money', '💰', m.date, m.at,
+        (m.type === 'out' ? '-' : '+') + amt.toLocaleString('ko-KR') + '원',
+        '용돈' + (m.note ? ' · ' + m.note : ''), 'money');
+    });
+    (state.temp || []).forEach(function(t){
+      if(!t || !t.at) return;
+      var bits = [];
+      if(t.temp) bits.push(t.temp + '℃');
+      if(t.med && t.med !== '약 안 먹음') bits.push(String(medShort(t.med)).split('/')[0] + (t.ml ? ' ' + t.ml + 'ml' : ''));
+      else if(t.med === '약 안 먹음') bits.push('약 안 먹음');
+      if(!bits.length && !t.memo) return;
+      add('temp', '🌡️', ymd(new Date(t.at)), t.at, bits.join(' · '), '아플 때' + (t.memo ? ' · ' + t.memo : ''), 'temp');
+    });
+    out.sort(function(a, b){ return recStamp(a) - recStamp(b); });
+    return out;
+  }
+  function homeStarHTML(){
+    var t = todayKey();
+    var feed = recordFeed();
+    /* 다가오는 — 별표한 한 번짜리 일정(생일·기념일은 위 '다가오는 기념일' 카드가 맡아요) + 앞날로 적어 둔 기록 */
+    var up = [];
+    starredItems().forEach(function(it){
+      if(!it.future || it.e.annual) return;
+      var w = evWho(it.e);
+      up.push({key: it.key, icon: '📌', kind: 'event', title: it.e.title,
+        meta: it.label + (w && w !== 'family' && whoName(w) ? ' · ' + whoName(w) : ''),
+        dday: it.dday || ddayLabel(parseYmd(it.key)).text, go: ''});
+    });
+    feed.forEach(function(r){
+      if(!r.date || r.date <= t) return;
+      var d = parseYmd(r.date);
+      up.push({key: r.date, icon: r.icon, kind: r.kind, title: r.title,
+        meta: (d.getMonth()+1) + '.' + d.getDate() + ' · ' + r.meta,
+        dday: ddayLabel(d).text, go: r.go});
+    });
+    up.sort(function(a, b){ return a.key < b.key ? -1 : (a.key > b.key ? 1 : 0); });
+    up = up.slice(0, 3);
+    /* 오늘 남긴 기록 — 오늘 것이 없으면 최근 7일 안의 최근 3건 */
+    var rows = feed.filter(function(r){ return r.date === t; }).reverse();
+    var groupLabel = '오늘 남긴 기록';
+    if(!rows.length){
+      var cut = ymd(new Date(Date.now() - 6 * 86400000));
+      rows = feed.filter(function(r){ return r.date && r.date < t && r.date >= cut; }).reverse().slice(0, 3);
+      groupLabel = '최근 기록';
+    }
+    if(rows.length > 4) rows = rows.slice(0, 4);
+
+    var html = '<div class="card homeStar">' +
+      '<div class="hsHead"><h2>⭐️ 중요 일정</h2>' +
+        '<button class="hsMore" data-act="goRecord">기록 탭</button></div>' +
+      '<p class="hsSub">기록 탭에서 남기면 일정 등록 없이 여기에 바로 떠요</p>';
+    if(up.length){
+      html += '<div class="hsGroup">다가오는 <small>' + up.length + '</small></div>' + up.map(function(it){
+        return '<button class="hsRow ' + esc(it.kind) + '" data-act="' + (it.go ? 'goRecord' : 'goCal') + '" data-sub="' + esc(it.go) + '">' +
+          '<span class="hsIcon">' + it.icon + '</span>' +
+          '<span class="hsMain"><span class="hsTitle">' + esc(it.title) + '</span>' +
+          '<span class="hsMeta">' + esc(it.meta) + '</span></span>' +
+          '<span class="hsPill' + (it.dday === 'D-DAY' ? ' today' : '') + '">' + esc(it.dday) + '</span></button>';
+      }).join('');
+    }
+    if(rows.length){
+      html += '<div class="hsGroup">' + groupLabel + ' <small>' + rows.length + '건</small></div>' + rows.map(function(r){
+        var when = (r.date === t) ? (r.at ? timeLabel(r.at) : '오늘') : (r.date ? mdLabel(r.date) : '');
+        return '<button class="hsRow ' + esc(r.kind) + '" data-act="goRecord" data-sub="' + esc(r.go) + '">' +
+          '<span class="hsIcon">' + r.icon + '</span>' +
+          '<span class="hsMain"><span class="hsTitle">' + esc(r.title) + '</span>' +
+          '<span class="hsMeta">' + esc(r.meta) + '</span></span>' +
+          (when ? '<span class="hsPill when">' + esc(when) + '</span>' : '') + '</button>';
+      }).join('');
+    }
+    if(!up.length && !rows.length){
+      html += '<div class="hsEmpty">아직 올라온 기록이 없어요.<br><b>기록 탭</b>에서 ' + esc(memberName('hyun') || '아이') + ' 식사·건강·칭찬을 남기면<br>여기에 바로 떠요.</div>';
+    }
+    var prog = routineProgress();
+    if(prog.total){
+      var left = prog.total - prog.done;
+      html += '<div class="hsFoot">🌙 오늘 루틴 ' + prog.done + '/' + prog.total + (left ? ' · ' + left + '개 남았어요' : ' · 다 했어요 ✓') + '</div>';
+    }
+    return html + '</div>';
   }
   function stockDays(key){
     var m = STOCK_META[key];
@@ -4022,7 +4167,7 @@ body{position:relative}
     var amount = Number($('#fAmount') ? $('#fAmount').value : 0);
     var note = ($('#fNote') ? $('#fNote').value : '').trim();
     if(!amount || amount <= 0){ toast('금액을 입력해 주세요'); return; }
-    state.money.push({id:uid(), type:type, amount:amount, note:note, date:todayKey()});
+    state.money.push({id:uid(), type:type, amount:amount, note:note, date:todayKey(), at:new Date().toISOString()});
     closeSheet();
     commit('용돈을 기록했어요');
   }
@@ -4122,6 +4267,11 @@ body{position:relative}
         break;
       }
       case 'subTab': subTab = el.dataset.sub; renderRecord(); break;
+      case 'goRecord':
+        if(el.dataset.sub) subTab = el.dataset.sub;
+        go('record');
+        break;
+      case 'goCal': go('calendar'); break;
       case 'toggleRoutine': toggleRoutine(el.dataset.id); break;
       case 'togglePrep': togglePrep(el.dataset.id); break;
       case 'stockAdd': stockAdd(el.dataset.key); break;
